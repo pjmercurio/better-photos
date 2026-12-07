@@ -58,6 +58,10 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 ### Landscape
 - The island becomes a vertical pill: the page's control on top and the page menu below. A matching pill on the other side scrolls the page. Collections show 3 tiles per row.
 
+<p align="center">
+  <img src="docs/screenshots/framed/landscape.png" width="600" alt="Smart collections in landscape, with the island pill on the left">
+</p>
+
 ## Building
 
 - Xcode 26 or later. The app targets iOS 18, and uses Liquid Glass on iOS 26.
