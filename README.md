@@ -10,7 +10,7 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 
 <p align="center">
   <img src="docs/videos/framed/loupe.webp" width="260" alt="Closely inspect images with loupe tool">
-  <img src="docs/videos/framed/details.webp" width="260" alt="Rich detail view with photography details and tips">
+  <img src="docs/videos/framed/details.webp" width="260" alt="Rich detail view with tips &amp; tricks">
   <img src="docs/videos/framed/calendar.webp" width="260" alt="Jump to photos from any date">
 </p>
 
