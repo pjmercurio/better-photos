@@ -8,6 +8,12 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
   <img src="docs/screenshots/framed/info.png" width="260" alt="Photo with the loupe and info panel">
 </p>
 
+<p align="center">
+  <img src="docs/videos/framed/loupe.webp" width="260" alt="Closely inspect images with loupe tool">
+  <img src="docs/videos/framed/details.webp" width="260" alt="Rich detail view with photography details and tips">
+  <img src="docs/videos/framed/calendar.webp" width="260" alt="Jump to photos from any date">
+</p>
+
 ## Features
 
 ### The island is the toolbar
@@ -43,11 +49,6 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 - Swipe up for the info panel: date, camera, the five exposure settings as gauges, a map of where it was taken, and the file details.
 - Tap the camera for a card about it, with a picture and a short summary from Wikipedia.
 - Tap a setting gauge to learn what it does. Three small copies of the photo show how it would look at other values, with tips for using the setting.
-
-<p align="center">
-  <img src="docs/videos/framed/loupe.webp" width="300" alt="Moving the loupe around a photo of a pelican"><br>
-  <em>Closely inspect images with loupe tool</em>
-</p>
 
 ### Editing
 - **Adjust**, **Filters**, **Crop** and **Annotate** tools, picked from the island.
@@ -93,5 +94,7 @@ swift scripts/frame-screenshots.swift docs/screenshots/*.webp
 A screen recording works the same way and becomes a looping animated WebP, since GitHub won't play a video stored in the repo. It needs `img2webp` (`brew install webp`). The recordings themselves are large, so they stay out of git:
 
 ```bash
-swift scripts/frame-screenshots.swift docs/videos/loupe.mov
+swift scripts/frame-screenshots.swift docs/videos/loupe.mov --caption "Closely inspect images with loupe tool"
 ```
+
+`--caption` draws the text under the phone in a muted gray. GitHub removes colors from README text, so drawing it into the image is the only way to dim it. Busy recordings, like a scrolling grid of photos, can come out large; `VIDEO_FPS=10 WEBP_QUALITY=55` before the command shrinks them. `--trim-end 1` after a recording cuts its last second.

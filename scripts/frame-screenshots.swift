@@ -1,7 +1,11 @@
 // Draws an iPhone around each screenshot or screen recording for the README.
 //
 //   swift scripts/frame-screenshots.swift docs/screenshots/*.webp
-//   swift scripts/frame-screenshots.swift docs/videos/loupe.mov
+//   swift scripts/frame-screenshots.swift docs/videos/loupe.mov --caption "Closely inspect images"
+//
+// `--caption` writes the text under the phone (the file before it gets it), in a muted gray:
+// GitHub strips any color from README text, so a dimmer caption has to be part of the image.
+// `--trim-end 1` drops the last second of the recording before it.
 //
 // Each image is written next to its source in a `framed` folder, as a PNG with a transparent
 // background (so it sits well on GitHub's light and dark themes). A recording (.mov or .mp4)
@@ -12,6 +16,7 @@
 
 import AVFoundation
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -42,7 +47,28 @@ func color(_ white: CGFloat, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(gray: white, alpha: alpha)
 }
 
-func frame(_ screenshot: CGImage) -> CGImage? {
+/// GitHub's muted text color (#848d97), readable on both its light and dark themes.
+let captionColor = CGColor(srgbRed: 0x84 / 255.0, green: 0x8d / 255.0, blue: 0x97 / 255.0, alpha: 1)
+
+/// The caption broken into lines that fit `width`.
+func captionLines(_ text: String, font: CTFont, width: CGFloat) -> [CTLine] {
+    let attributed = NSAttributedString(string: text, attributes: [
+        NSAttributedString.Key(kCTFontAttributeName as String): font,
+        NSAttributedString.Key(kCTForegroundColorAttributeName as String): captionColor,
+    ])
+    let typesetter = CTTypesetterCreateWithAttributedString(attributed)
+    var lines: [CTLine] = []
+    var start = 0
+    while start < attributed.length {
+        let count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
+        guard count > 0 else { break }
+        lines.append(CTTypesetterCreateLine(typesetter, CFRange(location: start, length: count)))
+        start += count
+    }
+    return lines
+}
+
+func frame(_ screenshot: CGImage, caption: String? = nil) -> CGImage? {
     // Everything is measured in screen widths, so any screenshot size works.
     let screenAspect = CGFloat(screenshot.height) / CGFloat(screenshot.width)
     let bezel: CGFloat = 0.034
@@ -61,7 +87,13 @@ func frame(_ screenshot: CGImage) -> CGImage? {
     let phoneW = screenW + 2 * (bezelW + bandW)
     let phoneH = screenH + 2 * (bezelW + bandW)
     let width = Int((phoneW + 2 * sidePad).rounded())
-    let height = Int((phoneH + 2 * shadowPad).rounded())
+
+    // The caption, if any, sits under the phone's shadow.
+    let font = CTFontCreateWithName("AvenirNext-Medium" as CFString, 0.058 * scale, nil)
+    let lineHeight = (CTFontGetAscent(font) + CTFontGetDescent(font)) * 1.15
+    let lines = caption.map { captionLines($0, font: font, width: phoneW) } ?? []
+    let captionHeight = lines.isEmpty ? 0 : CGFloat(lines.count) * lineHeight + 0.03 * scale
+    let height = Int((phoneH + 2 * shadowPad + captionHeight).rounded())
 
     guard let context = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -133,14 +165,27 @@ func frame(_ screenshot: CGImage) -> CGImage? {
     context.setFillColor(color(0))
     context.fillPath()
 
+    // The caption, each line centred. The context is flipped, so flip the glyphs back.
+    context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+    var baseline = phone.maxY + shadowPad * 0.75 + CTFontGetAscent(font)
+    for line in lines {
+        let lineWidth = CTLineGetTypographicBounds(line, nil, nil, nil)
+        context.textPosition = CGPoint(x: (CGFloat(width) - lineWidth) / 2, y: baseline)
+        CTLineDraw(line, context)
+        baseline += lineHeight
+    }
+
     return context.makeImage()
 }
 
-/// Frames per second kept from a recording.
-let videoFPS = 15.0
+/// Frames per second kept from a recording, and the WebP quality (0–100). Busy footage, such as
+/// a grid of photos scrolling, can come out several megabytes; for that file, try
+/// VIDEO_FPS=10 WEBP_QUALITY=55.
+let videoFPS = Double(ProcessInfo.processInfo.environment["VIDEO_FPS"] ?? "") ?? 15
+let videoQuality = ProcessInfo.processInfo.environment["WEBP_QUALITY"] ?? "70"
 
 /// Every frame of a recording, framed, joined into a looping animated WebP.
-func frameVideo(_ url: URL, to out: URL) async throws {
+func frameVideo(_ url: URL, caption: String?, trimEnd: Double, to out: URL) async throws {
     let asset = AVURLAsset(url: url)
     let duration = try await asset.load(.duration).seconds
     let generator = AVAssetImageGenerator(asset: asset)
@@ -152,12 +197,13 @@ func frameVideo(_ url: URL, to out: URL) async throws {
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: scratch) }
 
-    let count = Int(duration * videoFPS)
+    let count = Int(max(duration - trimEnd, 0) * videoFPS)
     var frames: [String] = []
     for index in 0..<count {
         let time = CMTime(seconds: Double(index) / videoFPS, preferredTimescale: 600)
-        let (image, _) = try await generator.image(at: time)
-        guard let framed = frame(image) else { continue }
+        // Now and then one frame (usually near the end) can't be decoded; leave it out.
+        guard let (image, _) = try? await generator.image(at: time),
+              let framed = frame(image, caption: caption) else { continue }
         let file = scratch.appendingPathComponent(String(format: "%05d.png", index))
         try save(framed, to: file)
         frames.append(file.path)
@@ -170,7 +216,7 @@ func frameVideo(_ url: URL, to out: URL) async throws {
     }
     let process = Process()
     process.executableURL = URL(fileURLWithPath: tool)
-    process.arguments = ["-loop", "0", "-lossy", "-q", "70", "-m", "6", "-d", String(Int(1000 / videoFPS))] + frames + ["-o", out.path]
+    process.arguments = ["-loop", "0", "-lossy", "-q", videoQuality, "-m", "6", "-d", String(Int(1000 / videoFPS))] + frames + ["-o", out.path]
     try process.run()
     process.waitUntilExit()
     guard process.terminationStatus == 0 else {
@@ -178,12 +224,23 @@ func frameVideo(_ url: URL, to out: URL) async throws {
     }
 }
 
-let paths = CommandLine.arguments.dropFirst()
-guard !paths.isEmpty else {
-    print("Usage: swift scripts/frame-screenshots.swift <screenshot or recording>...")
+// Files, each with the caption that follows it, if any.
+var jobs: [(path: String, caption: String?, trimEnd: Double)] = []
+var arguments = Array(CommandLine.arguments.dropFirst())[...]
+while let argument = arguments.popFirst() {
+    if argument == "--caption", let text = arguments.popFirst(), !jobs.isEmpty {
+        jobs[jobs.count - 1].caption = text
+    } else if argument == "--trim-end", let seconds = arguments.popFirst().flatMap(Double.init), !jobs.isEmpty {
+        jobs[jobs.count - 1].trimEnd = seconds
+    } else {
+        jobs.append((argument, nil, 0))
+    }
+}
+guard !jobs.isEmpty else {
+    print("Usage: swift scripts/frame-screenshots.swift <screenshot or recording> [--caption text] [--trim-end seconds]...")
     exit(1)
 }
-for path in paths {
+for (path, caption, trimEnd) in jobs {
     let url = URL(fileURLWithPath: path)
     let folder = url.deletingLastPathComponent().appendingPathComponent("framed")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -191,12 +248,12 @@ for path in paths {
 
     if ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()) {
         let out = folder.appendingPathComponent(name + ".webp")
-        try await frameVideo(url, to: out)
+        try await frameVideo(url, caption: caption, trimEnd: trimEnd, to: out)
         print("Wrote \(out.path)")
         continue
     }
 
-    guard let screenshot = loadImage(url), let framed = frame(screenshot) else {
+    guard let screenshot = loadImage(url), let framed = frame(screenshot, caption: caption) else {
         print("Skipped \(path): couldn't read it")
         continue
     }
