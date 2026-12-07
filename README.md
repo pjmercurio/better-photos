@@ -5,7 +5,7 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 <p align="center">
   <img src="docs/screenshots/framed/grid.png" width="260" alt="Photo grid, with the date of the photos in view in the island">
   <img src="docs/screenshots/framed/collections.png" width="260" alt="Collections page">
-  <img src="docs/screenshots/framed/info.png" width="260" alt="Photo with the loupe and info panel">
+  <img src="docs/screenshots/framed/quick-look.png" width="260" alt="Quick look after a long press">
 </p>
 
 <p align="center">
@@ -28,12 +28,6 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 - GIFs and other animated images play right in the grid.
 - Drag sideways across a video to scrub through it.
 - Long-press a photo for a quick look: camera, size, place and exposure settings, with Copy, Edit and Delete.
-
-<p align="center">
-  <img src="docs/screenshots/framed/quick-look.png" width="260" alt="Quick look after a long press">
-  <img src="docs/screenshots/framed/search.png" width="260" alt="Search results for dog">
-  <img src="docs/screenshots/framed/calendar.png" width="260" alt="Calendar page">
-</p>
 
 ### Collections
 - Favorites, Map, Videos, smart collections and your albums, shown as large tiles. Swipe across a tile to flip through it. Hold while scrubbing to make the photo under your finger the tile's cover.
