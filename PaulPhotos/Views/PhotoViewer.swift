@@ -24,6 +24,8 @@ struct PhotoViewer: View {
     let onClose: () -> Void
 
     @State private var position: Int?
+    /// The photo the pager last came to rest on.
+    @State private var restingIndex: Int?
     @State private var showsControls = false
     @State private var isZoomed = false
     /// How far the details panel is open: 0 closed, 1 fully open.
@@ -354,25 +356,39 @@ struct PhotoViewer: View {
     // MARK: Pages
 
     private func pager(size: CGSize) -> some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(window, id: \.self) { index in
-                    page(for: index)
-                        .frame(width: size.width, height: size.height)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(window, id: \.self) { index in
+                        page(for: index)
+                            .frame(width: size.width, height: size.height)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $position)
+            .scrollIndicators(.hidden)
+            .scrollDisabled(infoProgress > 0)
+            // The grid underneath follows along only once a swipe has come to rest: moving it mid-swipe
+            // (when the next photo crosses halfway) makes the swipe stutter.
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle {
+                    restingIndex = currentIndex
+                    onIndexChange(currentIndex)
+                    recentreWindow()
                 }
             }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $position)
-        .scrollIndicators(.hidden)
-        .scrollDisabled(infoProgress > 0)
-        // The grid underneath follows along only once a swipe has come to rest: moving it mid-swipe
-        // (when the next photo crosses halfway) makes the swipe stutter.
-        .onScrollPhaseChange { _, phase in
-            if phase == .idle {
-                onIndexChange(currentIndex)
-                recentreWindow()
+            // Turning the phone changes every page's width but not the scroll offset, which would
+            // leave the pager stuck between two photos: put it back on the one that was showing.
+            .onChange(of: size.width) {
+                let index = restingIndex ?? currentIndex
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    reader.scrollTo(index, anchor: .leading)
+                    position = index
+                }
             }
         }
     }

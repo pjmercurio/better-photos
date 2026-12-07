@@ -60,8 +60,28 @@ struct DateIsland: View {
     }
 
     var body: some View {
+        GeometryReader { proxy in
+            if proxy.size.width > proxy.size.height {
+                sideways(
+                    edge: IslandSide.shared.edge ?? .leading,
+                    sideInset: max(proxy.safeAreaInsets.leading, proxy.safeAreaInsets.trailing)
+                )
+            } else {
+                upright
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(isShown ? "Swipe in to hide the date" : "Swipe out to show the date")
+        .onAppear {
+            withAnimation(.spring(duration: 0.5, bounce: 0.3).delay(0.1)) { hasAppeared = true }
+        }
+    }
+
+    // MARK: Upright: a capsule across the island
+
+    private var upright: some View {
         let hitWidth = island.width + max(extensionWidth, Self.reach) * 2
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             side(alignment: .leading, width: $leadingWidth) {
                 if let date {
                     Text(date, format: .dateTime.month(.wide).day())
@@ -99,11 +119,79 @@ struct DateIsland: View {
         .padding(.top, IslandSearch.islandTop(safeTop: safeTop) - 1 - 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(isShown ? "Swipe in to hide the date" : "Swipe out to show the date")
-        .onAppear {
-            withAnimation(.spring(duration: 0.5, bounce: 0.3).delay(0.1)) { hasAppeared = true }
+    }
+
+    // MARK: On its side: a standing pill around the island
+
+    /// How far the standing pill reaches past each end of the island while it shows the date.
+    private static let sideReach: CGFloat = 54
+
+    /// With the phone on its side the island is at one end of the screen, so the date stands
+    /// around it like the pages' pill does: the day above the island ("Nov" over "26"), the time
+    /// below it ("2:55" over "PM"). Swipe along it, away from the island or towards it, to show or
+    /// tuck away the date, as upright.
+    private func sideways(edge: HorizontalEdge, sideInset: CGFloat) -> some View {
+        let reach = isOpen ? Self.sideReach : 0
+        let pillWidth = island.height + 2
+        let hitHeight = island.width + max(reach, Self.reach) * 2
+        return VStack(spacing: 0) {
+            stacked(top: date.map { $0.formatted(.dateTime.month(.abbreviated)) },
+                    bottom: date.map { $0.formatted(.dateTime.day()) },
+                    bright: true, height: reach)
+            Color.clear.frame(height: island.width)
+            stacked(top: date.map { $0.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) },
+                    bottom: date.flatMap(Self.dayPeriod),
+                    bright: false, height: reach)
         }
+        .frame(width: pillWidth, height: island.width + reach * 2)
+        .background(.black, in: Capsule())
+        .clipShape(Capsule())
+        .frame(width: pillWidth + 24, height: hitHeight)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 12)
+                .onEnded { value in
+                    let dy = value.translation.height
+                    let fromMiddle = value.startLocation.y - hitHeight / 2
+                    guard abs(dy) > 18, abs(dy) > abs(value.translation.width), abs(fromMiddle) > 8 else { return }
+                    let inward = (fromMiddle > 0) == (dy < 0)
+                    guard isShown == inward else { return }
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.spring(duration: 0.45, bounce: 0.25)) { isShown = !inward }
+                }
+        )
+        .animation(.spring(duration: 0.45, bounce: 0.25), value: reach)
+        // The same distance in from the edge as the island is from the top when upright.
+        .padding(edge == .leading ? .leading : .trailing, IslandSearch.islandTop(safeTop: sideInset) - 1 - 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .leading : .trailing)
+        .ignoresSafeArea()
+    }
+
+    /// Two short lines, one over the other, for the standing pill.
+    private func stacked(top: String?, bottom: String?, bright: Bool, height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if let top { Text(top) }
+            if let bottom { Text(bottom).opacity(bright ? 1 : 0.85) }
+        }
+        .font(.avenir(size: 12, weight: .semibold))
+        .foregroundStyle(.white.opacity(bright ? 1 : 0.7))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentTransition(.numericText())
+        .animation(.snappy(duration: 0.25), value: date)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(height: max(height, 0))
+        .opacity(isOpen ? 1 : 0)
+        .animation(.easeOut(duration: 0.2).delay(isOpen ? 0.12 : 0), value: isOpen)
+    }
+
+    /// "AM" or "PM", or nothing where the clock runs to 24 hours.
+    private static func dayPeriod(_ date: Date) -> String? {
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
+        guard format.contains("a") else { return nil }
+        let calendar = Calendar.current
+        return calendar.component(.hour, from: date) < 12 ? calendar.amSymbol : calendar.pmSymbol
     }
 
     private func side(alignment: Alignment, width: Binding<CGFloat>, @ViewBuilder content: () -> some View) -> some View {

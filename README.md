@@ -3,9 +3,9 @@
 A SwiftUI photo library app for iPhone, built around the Dynamic Island. It reads the same library as Apple Photos. Everything it learns about your photos (subjects, trips, places) is worked out on the device.
 
 <p align="center">
-  <img src="docs/screenshots/grid.webp" width="260" alt="Photo grid, with the date of the photos in view in the island">
-  <img src="docs/screenshots/collections.webp" width="260" alt="Collections page">
-  <img src="docs/screenshots/info.webp" width="260" alt="Photo with the loupe and info panel">
+  <img src="docs/screenshots/framed/grid.png" width="260" alt="Photo grid, with the date of the photos in view in the island">
+  <img src="docs/screenshots/framed/collections.png" width="260" alt="Collections page">
+  <img src="docs/screenshots/framed/info.png" width="260" alt="Photo with the loupe and info panel">
 </p>
 
 ## Features
@@ -24,9 +24,9 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 - Long-press a photo for a quick look: camera, size, place and exposure settings, with Copy, Edit and Delete.
 
 <p align="center">
-  <img src="docs/screenshots/quick-look.webp" width="260" alt="Quick look after a long press">
-  <img src="docs/screenshots/search.webp" width="260" alt="Search results for dog">
-  <img src="docs/screenshots/calendar.webp" width="260" alt="Calendar page">
+  <img src="docs/screenshots/framed/quick-look.png" width="260" alt="Quick look after a long press">
+  <img src="docs/screenshots/framed/search.png" width="260" alt="Search results for dog">
+  <img src="docs/screenshots/framed/calendar.png" width="260" alt="Calendar page">
 </p>
 
 ### Collections
@@ -44,15 +44,20 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 - Tap the camera for a card about it, with a picture and a short summary from Wikipedia.
 - Tap a setting gauge to learn what it does. Three small copies of the photo show how it would look at other values, with tips for using the setting.
 
+<p align="center">
+  <img src="docs/videos/framed/loupe.webp" width="300" alt="Moving the loupe around a photo of a pelican"><br>
+  <em>Closely inspect images with loupe tool</em>
+</p>
+
 ### Editing
 - **Adjust**, **Filters**, **Crop** and **Annotate** tools, picked from the island.
 - Filters each have a strength slider. Annotate has a pen, lines, arrows, boxes, circles and an eraser, in any color, size and softness.
 - Edits are saved back to Photos, so they can always be reverted there.
 
 <p align="center">
-  <img src="docs/screenshots/setting.webp" width="260" alt="Shutter speed explained, with three copies of the photo">
-  <img src="docs/screenshots/filters.webp" width="260" alt="Filters in the editor">
-  <img src="docs/screenshots/annotate.webp" width="260" alt="Annotating a photo">
+  <img src="docs/screenshots/framed/setting.png" width="260" alt="Shutter speed explained, with three copies of the photo">
+  <img src="docs/screenshots/framed/filters.png" width="260" alt="Filters in the editor">
+  <img src="docs/screenshots/framed/annotate.png" width="260" alt="Annotating a photo">
 </p>
 
 ### Landscape
@@ -74,5 +79,19 @@ PaulPhotos/
   Library/              Photos access, search, smart collections, trips, animated images
   Views/                Every screen, plus the island, gestures and the editor
   Assets.xcassets/      App icon, accent color, world map
-docs/screenshots/       Images used in this README
+docs/screenshots/       Screenshots from the app; framed/ holds them inside an iPhone
+docs/videos/framed/     Screen recordings, framed the same way, as animated WebP
+scripts/                frame-screenshots.swift draws that iPhone
+```
+
+To add a screenshot, put it in `docs/screenshots/` and run:
+
+```bash
+swift scripts/frame-screenshots.swift docs/screenshots/*.webp
+```
+
+A screen recording works the same way and becomes a looping animated WebP, since GitHub won't play a video stored in the repo. It needs `img2webp` (`brew install webp`). The recordings themselves are large, so they stay out of git:
+
+```bash
+swift scripts/frame-screenshots.swift docs/videos/loupe.mov
 ```

@@ -16,3 +16,7 @@ build/
 
 # macOS
 .DS_Store
+
+# Screen recordings (large); only their framed animations are committed
+docs/videos/*.mov
+docs/videos/*.mp4
