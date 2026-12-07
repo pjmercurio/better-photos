@@ -50,7 +50,7 @@ A SwiftUI photo library app for iPhone, built around the Dynamic Island. It read
 - Edits are saved back to Photos, so they can always be reverted there.
 
 <p align="center">
-  <img src="docs/screenshots/framed/setting.png" width="260" alt="Shutter speed explained, with three copies of the photo">
+  <img src="docs/screenshots/framed/adjust.png" width="260" alt="Adjusting saturation in the editor">
   <img src="docs/screenshots/framed/filters.png" width="260" alt="Filters in the editor">
   <img src="docs/screenshots/framed/annotate.png" width="260" alt="Annotating a photo">
 </p>
